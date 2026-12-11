@@ -162,5 +162,5 @@ export interface DealsProps {
   /** Отметка задачи выполненной или снятие отметки */
   onToggleTask?: (taskId: string, isDone: boolean) => void
   /** Запись активности по сделке */
-  onLogActivity?: (dealId: string, activity: ActivityDraft) => void
+  onLogActivity?: (dealId: string, activity: ActivityDraft) => void | Promise<unknown>
 }

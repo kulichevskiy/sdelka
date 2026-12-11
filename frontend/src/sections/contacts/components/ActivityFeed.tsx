@@ -9,7 +9,7 @@ interface ActivityFeedProps {
   today: string
   /** Показывать, с кем именно был разговор — нужно в ленте компании */
   contactNameOf?: (contactId: string | null) => string | undefined
-  onLogActivity?: (activity: ActivityDraft) => void
+  onLogActivity?: (activity: ActivityDraft) => void | Promise<unknown>
 }
 
 const activityIcons: Record<ActivityType, typeof Phone> = {
@@ -35,11 +35,24 @@ export function ActivityFeed({
 }: ActivityFeedProps) {
   const [type, setType] = useState<ActivityType>('call')
   const [note, setNote] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  function submit() {
-    if (!note.trim()) return
-    onLogActivity?.({ type, note: note.trim() })
-    setNote('')
+  async function submit() {
+    const text = note.trim()
+    if (!text || saving) return
+    setError(null)
+    setSaving(true)
+    try {
+      // Текст убираем только после ответа сервера: при ошибке он остаётся в поле.
+      await onLogActivity?.({ type, note: text })
+      // Дописанное за время запроса не трогаем.
+      setNote((current) => (current.trim() === text ? '' : current))
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Попробуйте ещё раз.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -67,21 +80,31 @@ export function ActivityFeed({
             )
           })}
         </div>
-        <div className="mt-2 flex gap-2">
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && submit()}
-            placeholder="Что произошло?"
-            aria-label="Текст активности"
-            className="flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 focus:outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"
-          />
+        <textarea
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit()
+          }}
+          rows={3}
+          placeholder="Что произошло?"
+          aria-label="Текст активности"
+          className="mt-2 max-h-80 min-h-20 w-full resize-y rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 focus:outline-none dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"
+        />
+        {error && (
+          <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+            Не удалось записать. {error}
+          </p>
+        )}
+        <div className="mt-2 flex items-center justify-end gap-3">
+          <span className="text-xs text-stone-400 dark:text-stone-500">⌘/Ctrl + Enter</span>
           <button
             type="button"
             onClick={submit}
-            className="shrink-0 rounded-lg border border-stone-200 px-3 text-sm font-medium text-stone-700 transition-all duration-150 hover:bg-stone-100 active:scale-95 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-800"
+            disabled={saving}
+            className="shrink-0 rounded-lg border border-stone-200 px-3 py-1.5 text-sm font-medium text-stone-700 transition-all duration-150 hover:bg-stone-100 active:scale-95 disabled:opacity-50 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-800"
           >
-            Записать
+            {saving ? 'Записываем…' : 'Записать'}
           </button>
         </div>
       </div>
@@ -117,7 +140,7 @@ export function ActivityFeed({
                     </span>
                   )}
                 </p>
-                <p className="mt-0.5 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                <p className="mt-0.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-stone-700 dark:text-stone-300">
                   {activity.note}
                 </p>
               </div>

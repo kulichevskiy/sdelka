@@ -32,7 +32,7 @@ interface CompanyPanelProps {
   customFields?: CustomField[]
   onClose: () => void
   onUpdateCompany?: (companyId: string, patch: CompanyPatch) => void
-  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void
+  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void | Promise<unknown>
   onCreateDeal?: (companyId: string, contactId: string | null) => void
   onOpenDeal?: (dealId: string) => void
   onOpenContact?: (contactId: string) => void
