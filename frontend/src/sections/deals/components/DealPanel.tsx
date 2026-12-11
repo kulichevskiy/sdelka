@@ -130,7 +130,8 @@ export function DealPanel({
     try {
       // Текст убираем только после ответа сервера: при ошибке расшифровка остаётся в поле.
       await onLogActivity?.(deal.id, { type: activityType, note })
-      setActivityNote('')
+      // Дописанное за время запроса не трогаем.
+      setActivityNote((current) => (current.trim() === note ? '' : current))
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Попробуйте ещё раз.')
     } finally {

@@ -46,7 +46,8 @@ export function ActivityFeed({
     try {
       // Текст убираем только после ответа сервера: при ошибке он остаётся в поле.
       await onLogActivity?.({ type, note: text })
-      setNote('')
+      // Дописанное за время запроса не трогаем.
+      setNote((current) => (current.trim() === text ? '' : current))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Попробуйте ещё раз.')
     } finally {
