@@ -1,7 +1,8 @@
 import uuid
+from typing import Annotated
 
-from fastapi import HTTPException
-from sqlalchemy import select
+from fastapi import HTTPException, Query, Response
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -31,3 +32,29 @@ async def ensure_exists(
 def apply_patch(row, patch) -> None:
     for key, value in patch.model_dump(exclude_unset=True).items():
         setattr(row, key, value)
+
+
+# Фильтры списков необязательны: без параметров эндпоинт отдаёт всё, как раньше.
+Limit = Annotated[
+    int | None,
+    Query(ge=1, le=100, description="Не больше стольких записей. Без параметра — все."),
+]
+Search = Annotated[
+    str | None, Query(max_length=200, description="Подстрока названия, без учёта регистра.")
+]
+
+
+def contains(column, q: str) -> ColumnElement[bool]:
+    """ILIKE по подстроке; % и _ из запроса ищутся буквально."""
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return column.ilike(f"%{escaped}%", escape="\\")
+
+
+async def fetch_list(db: AsyncSession, query: Select, limit: int | None, response: Response):
+    """Строки списка. С limit в заголовке X-Total-Count — сколько записей подошло под
+    фильтры всего: по нему клиент понимает, что выдача обрезана."""
+    if limit is not None:
+        total = await db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+        response.headers["X-Total-Count"] = str(total)
+        query = query.limit(limit)
+    return (await db.execute(query)).scalars().all()

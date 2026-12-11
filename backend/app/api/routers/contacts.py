@@ -1,9 +1,18 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select, update
 
-from app.api.common import apply_patch, ensure_exists, get_or_404
+from app.api.common import (
+    Limit,
+    Search,
+    apply_patch,
+    contains,
+    ensure_exists,
+    fetch_list,
+    get_or_404,
+)
 from app.core.deps import DB, Admin, Cur
 from app.models import Activity, Company, Contact, Deal, User
 from app.schemas import ContactIn, ContactOut, ContactPatch
@@ -12,17 +21,21 @@ router = APIRouter(prefix="/contacts")
 
 
 @router.get("", response_model=list[ContactOut])
-async def list_contacts(current: Cur, db: DB) -> list[ContactOut]:
-    rows = (
-        (
-            await db.execute(
-                select(Contact)
-                .where(Contact.org_id == current.org_id)
-                .order_by(Contact.created_at.desc())
-            )
-        )
-        .scalars()
-        .all()
+async def list_contacts(
+    current: Cur,
+    db: DB,
+    response: Response,
+    q: Search = None,
+    company_id: Annotated[uuid.UUID | None, Query(alias="companyId")] = None,
+    limit: Limit = None,
+) -> list[ContactOut]:
+    query = select(Contact).where(Contact.org_id == current.org_id)
+    if q:
+        query = query.where(contains(Contact.name, q))
+    if company_id:
+        query = query.where(Contact.company_id == company_id)
+    rows = await fetch_list(
+        db, query.order_by(Contact.created_at.desc(), Contact.id), limit, response
     )
     return [ContactOut.model_validate(r) for r in rows]
 

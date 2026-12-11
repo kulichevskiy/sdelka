@@ -1,9 +1,17 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import exists, or_, select
 
-from app.api.common import apply_patch, ensure_exists, get_or_404
+from app.api.common import (
+    Limit,
+    Search,
+    apply_patch,
+    contains,
+    ensure_exists,
+    fetch_list,
+    get_or_404,
+)
 from app.core.deps import DB, Admin, Cur
 from app.models import Company, Contact, Deal, User
 from app.schemas import CompanyIn, CompanyOut, CompanyPatch
@@ -12,17 +20,14 @@ router = APIRouter(prefix="/companies")
 
 
 @router.get("", response_model=list[CompanyOut])
-async def list_companies(current: Cur, db: DB) -> list[CompanyOut]:
-    rows = (
-        (
-            await db.execute(
-                select(Company)
-                .where(Company.org_id == current.org_id)
-                .order_by(Company.created_at.desc())
-            )
-        )
-        .scalars()
-        .all()
+async def list_companies(
+    current: Cur, db: DB, response: Response, q: Search = None, limit: Limit = None
+) -> list[CompanyOut]:
+    query = select(Company).where(Company.org_id == current.org_id)
+    if q:
+        query = query.where(contains(Company.name, q))
+    rows = await fetch_list(
+        db, query.order_by(Company.created_at.desc(), Company.id), limit, response
     )
     return [CompanyOut.model_validate(r) for r in rows]
 

@@ -2,11 +2,20 @@ import csv
 import io
 import uuid
 from datetime import date
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import and_, select, update
 
-from app.api.common import apply_patch, ensure_exists, get_or_404
+from app.api.common import (
+    Limit,
+    Search,
+    apply_patch,
+    contains,
+    ensure_exists,
+    fetch_list,
+    get_or_404,
+)
 from app.core.deps import DB, Admin, Cur
 from app.models import Activity, Company, Contact, CustomField, Deal, Stage, User
 from app.schemas import DealIn, DealMoveIn, DealOut, DealPatch
@@ -15,16 +24,34 @@ router = APIRouter(prefix="/deals")
 
 
 @router.get("", response_model=list[DealOut])
-async def list_deals(current: Cur, db: DB) -> list[DealOut]:
-    rows = (
-        (
-            await db.execute(
-                select(Deal).where(Deal.org_id == current.org_id).order_by(Deal.created_at.desc())
-            )
-        )
-        .scalars()
-        .all()
-    )
+async def list_deals(
+    current: Cur,
+    db: DB,
+    response: Response,
+    q: Search = None,
+    stage_id: Annotated[uuid.UUID | None, Query(alias="stageId")] = None,
+    owner_id: Annotated[uuid.UUID | None, Query(alias="ownerId")] = None,
+    company_id: Annotated[uuid.UUID | None, Query(alias="companyId")] = None,
+    status: Annotated[
+        Literal["open", "won", "lost"] | None,
+        Query(description="open — сделка в работе, won и lost — закрыта с этим исходом."),
+    ] = None,
+    limit: Limit = None,
+) -> list[DealOut]:
+    query = select(Deal).where(Deal.org_id == current.org_id)
+    if q:
+        query = query.where(contains(Deal.title, q))
+    if stage_id:
+        query = query.where(Deal.stage_id == stage_id)
+    if owner_id:
+        query = query.where(Deal.owner_id == owner_id)
+    if company_id:
+        query = query.where(Deal.company_id == company_id)
+    if status == "open":
+        query = query.where(Deal.outcome.is_(None))
+    elif status:
+        query = query.where(Deal.outcome == status)
+    rows = await fetch_list(db, query.order_by(Deal.created_at.desc(), Deal.id), limit, response)
     return [DealOut.model_validate(r) for r in rows]
 
 
