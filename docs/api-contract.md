@@ -29,6 +29,11 @@
   `401` — нет сессии или токена, `403` — не хватает роли, `409` — конфликт (email занят и т.п.).
   У отдельных ошибок есть машинный код в заголовке `X-Error-Code`.
 - Пометка **[браузер]** = только cookie-сессия; с API-токеном → `403`.
+- Фильтры списков необязательны и сочетаются по «И»; без параметров список отдаётся целиком.
+  `q` — подстрока названия (у сделки `title`, у компании и контакта `name`) без учёта
+  регистра, до 200 символов, `%` и `_` ищутся буквально. `limit` — от 1 до 100; с ним в
+  заголовке `X-Total-Count` приходит число записей, подошедших под фильтры: если оно больше
+  длины ответа, выдача обрезана. Страниц нет — сужайте фильтр. Неверное значение → `422`.
 - Роли: `owner` > `admin` > `member`. Пометка **[admin]** ниже = owner или admin.
   Без пометки — любой активный участник.
 - Пользователь со статусом `disabled` не может войти; активные сессии удаляются
@@ -160,11 +165,11 @@ interface LossReason { id; name; usageCount: number /* сделок с lostReaso
 
 | Метод | Путь | |
 |---|---|---|
-| GET | `/api/companies` | → `Company[]` |
+| GET | `/api/companies` | `?q&limit` → `Company[]` |
 | POST | `/api/companies` | `{ name, industry?, website?, phone?, ownerId?, note?, customValues? }` → `Company` |
 | PATCH | `/api/companies/{id}` | любое подмножество полей |
 | DELETE | `/api/companies/{id}` **[admin]** | 409, если есть сделки или контакты |
-| GET | `/api/contacts` | → `Contact[]` |
+| GET | `/api/contacts` | `?q&companyId&limit` → `Contact[]` |
 | POST | `/api/contacts` | `{ name, companyId, position?, email?, phone?, ownerId?, customValues? }` |
 | PATCH | `/api/contacts/{id}` | |
 | DELETE | `/api/contacts/{id}` **[admin]** | у сделок с этим контактом `contactId` → null |
@@ -173,7 +178,7 @@ interface LossReason { id; name; usageCount: number /* сделок с lostReaso
 
 | Метод | Путь | |
 |---|---|---|
-| GET | `/api/deals` | → `Deal[]` |
+| GET | `/api/deals` | `?q&stageId&ownerId&companyId&status&limit` → `Deal[]`. `status`: `open` — без исхода, `won`, `lost`. |
 | GET | `/api/deals/export.csv` | → CSV всех сделок текущей организации (включая открытые, `won`, `lost`), без фильтров и пагинации. Любой активный участник, как для списка; без сессии/при отключённом доступе → 401. |
 | POST | `/api/deals` | `{ title, companyId, contactId?, amount?, ownerId?, expectedCloseDate?, description?, customValues? }` → `Deal`; стадия — первая незакрывающая (если её нет — закрывающая) |
 | PATCH | `/api/deals/{id}` | `{ title?, companyId?, contactId?, ownerId?, amount?, expectedCloseDate?, description?, customValues? }` |
@@ -196,11 +201,11 @@ interface LossReason { id; name; usageCount: number /* сделок с lostReaso
 
 | Метод | Путь | |
 |---|---|---|
-| GET | `/api/tasks` | → `Task[]` |
+| GET | `/api/tasks` | `?dealId&assigneeId&isDone&dueBefore&limit` → `Task[]`. `dueBefore` — срок не позже даты, включительно. |
 | POST | `/api/tasks` | `{ dealId, title, dueDate, assigneeId? }` (по умолчанию текущий) |
 | PATCH | `/api/tasks/{id}` | `{ title?, dueDate?, isDone?, assigneeId? }` |
 | DELETE | `/api/tasks/{id}` | |
-| GET | `/api/activities` | → `Activity[]` |
+| GET | `/api/activities` | `?dealId&companyId&limit` → `Activity[]` |
 | POST | `/api/activities` | `{ companyId, contactId?, dealId?, type, note, date? }` (дата по умолчанию сегодня, автор — текущий) |
 | DELETE | `/api/activities/{id}` | автор или admin |
 

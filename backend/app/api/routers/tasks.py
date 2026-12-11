@@ -1,9 +1,11 @@
 import uuid
+from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 
-from app.api.common import apply_patch, ensure_exists, get_or_404
+from app.api.common import Limit, apply_patch, ensure_exists, fetch_list, get_or_404
 from app.core.deps import DB, Cur
 from app.models import Deal, Task, User
 from app.schemas import TaskIn, TaskOut, TaskPatch
@@ -12,17 +14,29 @@ router = APIRouter(prefix="/tasks")
 
 
 @router.get("", response_model=list[TaskOut])
-async def list_tasks(current: Cur, db: DB) -> list[TaskOut]:
-    rows = (
-        (
-            await db.execute(
-                select(Task)
-                .where(Task.org_id == current.org_id)
-                .order_by(Task.due_date, Task.created_at)
-            )
-        )
-        .scalars()
-        .all()
+async def list_tasks(
+    current: Cur,
+    db: DB,
+    response: Response,
+    deal_id: Annotated[uuid.UUID | None, Query(alias="dealId")] = None,
+    assignee_id: Annotated[uuid.UUID | None, Query(alias="assigneeId")] = None,
+    is_done: Annotated[bool | None, Query(alias="isDone")] = None,
+    due_before: Annotated[
+        date | None, Query(alias="dueBefore", description="Срок не позже этой даты, включительно.")
+    ] = None,
+    limit: Limit = None,
+) -> list[TaskOut]:
+    query = select(Task).where(Task.org_id == current.org_id)
+    if deal_id:
+        query = query.where(Task.deal_id == deal_id)
+    if assignee_id:
+        query = query.where(Task.assignee_id == assignee_id)
+    if is_done is not None:
+        query = query.where(Task.is_done == is_done)
+    if due_before:
+        query = query.where(Task.due_date <= due_before)
+    rows = await fetch_list(
+        db, query.order_by(Task.due_date, Task.created_at, Task.id), limit, response
     )
     return [TaskOut.model_validate(r) for r in rows]
 

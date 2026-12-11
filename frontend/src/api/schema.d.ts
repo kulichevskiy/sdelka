@@ -2668,7 +2668,12 @@ export interface operations {
     };
     list_companies_api_companies_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Подстрока названия, без учёта регистра. */
+                q?: string | null;
+                /** @description Не больше стольких записей. Без параметра — все. */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -2802,7 +2807,13 @@ export interface operations {
     };
     list_contacts_api_contacts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Подстрока названия, без учёта регистра. */
+                q?: string | null;
+                companyId?: string | null;
+                /** @description Не больше стольких записей. Без параметра — все. */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -2936,7 +2947,17 @@ export interface operations {
     };
     list_deals_api_deals_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Подстрока названия, без учёта регистра. */
+                q?: string | null;
+                stageId?: string | null;
+                ownerId?: string | null;
+                companyId?: string | null;
+                /** @description open — сделка в работе, won и lost — закрыта с этим исходом. */
+                status?: ("open" | "won" | "lost") | null;
+                /** @description Не больше стольких записей. Без параметра — все. */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -3138,7 +3159,15 @@ export interface operations {
     };
     list_tasks_api_tasks_get: {
         parameters: {
-            query?: never;
+            query?: {
+                dealId?: string | null;
+                assigneeId?: string | null;
+                isDone?: boolean | null;
+                /** @description Срок не позже этой даты, включительно. */
+                dueBefore?: string | null;
+                /** @description Не больше стольких записей. Без параметра — все. */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -3272,7 +3301,12 @@ export interface operations {
     };
     list_activities_api_activities_get: {
         parameters: {
-            query?: never;
+            query?: {
+                dealId?: string | null;
+                companyId?: string | null;
+                /** @description Не больше стольких записей. Без параметра — все. */
+                limit?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: {
