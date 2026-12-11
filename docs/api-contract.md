@@ -222,6 +222,32 @@ interface LossReason { id; name; usageCount: number /* сделок с lostReaso
 | PATCH | `/api/loss-reasons/{id}` **[admin]** | `{ name }` — у сделок `lostReason` со старым именем переписывается на новое |
 | DELETE | `/api/loss-reasons/{id}` **[admin]** | |
 
+## MCP-сервер
+
+`POST /mcp` — сервер [MCP](https://modelcontextprotocol.io) для AI-агентов (Codex, Claude Code,
+Hermes и других): транспорт Streamable HTTP без состояния сессии, ответы в JSON. Живёт в
+процессе `api`, код — `backend/app/mcp_server.py`.
+
+- Авторизация — только личный API-токен в `Authorization: Bearer sdl_…`. Без токена, с
+  неверным или отозванным токеном и с cookie-сессией → `401` c `WWW-Authenticate: Bearer`.
+  OAuth нет.
+- Агент действует от имени владельца токена. Каждый инструмент выполняет запрос к REST этого
+  же приложения с токеном вызывающего, поэтому права, изоляция организаций и ошибки те же,
+  что у REST. Ошибка REST возвращается как ошибка инструмента с кодом и текстом `detail`.
+- Инструменты записи и справочников строятся из OpenAPI по списку `GENERATED_TOOLS`: всё,
+  что токену разрешает REST, включая удаление и настройки. Эндпоинты **[браузер]**, вход,
+  регистрация, скрытие онбординга, правка профиля и CSV в MCP не попадают. Новый эндпоинт
+  появляется в MCP только после добавления в этот список.
+- Чтение больших списков — отдельные инструменты `search_deals`, `search_companies`,
+  `search_contacts`, `list_tasks`, `list_activities` с фильтрами соответствующих `GET` и
+  `limit` (по умолчанию 50, не больше 100). Ответ: `{ items, total, truncated, hint? }`;
+  `truncated = true`, если под фильтры подошло больше записей, чем вернулось.
+- Удаляющие инструменты помечены `destructiveHint`, читающие — `readOnlyHint`.
+- Ограничения частоты запросов нет, как и у REST.
+
+Пример для клиента с настройкой через заголовок:
+`claude mcp add --transport http sdelka https://sdelka.app/mcp --header "Authorization: Bearer sdl_…"`.
+
 ## Служебное
 
 - `GET /api/health` → `{ status: 'ok' }` (без авторизации).

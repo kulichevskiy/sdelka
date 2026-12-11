@@ -121,6 +121,7 @@ backend/            FastAPI
   app/schemas       Pydantic-схемы, camelCase на проводе
   app/api           роутеры по доменам (/api/...)
   app/services      демо-данные, почта, токены
+  app/mcp_server.py MCP-сервер для AI-агентов (/mcp)
   alembic/          миграции
 frontend/           React + Vite
   src/api           клиент, типы контракта, хуки TanStack Query
@@ -141,6 +142,11 @@ Row-level security не используется намеренно: для уч
 
 **Сессии.** Opaque-токен в httpOnly cookie, в БД хранится sha256. Отключение
 пользователя удаляет его сессии.
+
+**MCP.** AI-агент подключается к `/mcp` личным API-токеном и работает с CRM от
+имени пользователя. Сервер живёт в процессе API (`backend/app/mcp_server.py`), каждый
+инструмент вызывает REST внутри процесса с токеном пользователя, поэтому права и
+изоляция организаций те же. Подробности — в `docs/api-contract.md`.
 
 ## Решения
 
