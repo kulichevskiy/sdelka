@@ -27,7 +27,7 @@ interface ContactPanelProps {
   customFields?: CustomField[]
   onClose: () => void
   onUpdateContact?: (contactId: string, patch: ContactPatch) => void
-  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void
+  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void | Promise<unknown>
   onCreateDeal?: (companyId: string, contactId: string | null) => void
   onOpenDeal?: (dealId: string) => void
   onOpenCompany?: (companyId: string) => void

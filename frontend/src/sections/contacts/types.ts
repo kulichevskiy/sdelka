@@ -135,7 +135,7 @@ export interface ContactsProps {
   /** Сохранение изменённых полей компании */
   onUpdateCompany?: (companyId: string, patch: CompanyPatch) => void
   /** Запись активности; contactId пуст, если разговор шёл с компанией в целом */
-  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void
+  onLogActivity?: (companyId: string, contactId: string | null, activity: ActivityDraft) => void | Promise<unknown>
   /** Создание сделки с уже подставленными клиентом и компанией */
   onCreateDeal?: (companyId: string, contactId: string | null) => void
   /** Переход к сделке в разделе «Сделки» */

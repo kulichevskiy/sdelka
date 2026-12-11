@@ -56,7 +56,7 @@ interface DealPanelProps {
   onUpdateDeal?: (dealId: string, patch: DealPatch) => void
   onAddTask?: (dealId: string, task: TaskDraft) => void
   onToggleTask?: (taskId: string, isDone: boolean) => void
-  onLogActivity?: (dealId: string, activity: ActivityDraft) => void
+  onLogActivity?: (dealId: string, activity: ActivityDraft) => void | Promise<unknown>
 }
 
 const activityIcons: Record<ActivityType, typeof Phone> = {
@@ -102,6 +102,8 @@ export function DealPanel({
   const [taskDate, setTaskDate] = useState(today)
   const [activityType, setActivityType] = useState<ActivityType>('call')
   const [activityNote, setActivityNote] = useState('')
+  const [activitySaving, setActivitySaving] = useState(false)
+  const [activityError, setActivityError] = useState<string | null>(null)
   const backdropRef = useFadeIn()
   const panelRef = useSlideInFromRight()
 
@@ -120,10 +122,20 @@ export function DealPanel({
     setTaskDate(today)
   }
 
-  function submitActivity() {
-    if (!activityNote.trim()) return
-    onLogActivity?.(deal.id, { type: activityType, note: activityNote.trim() })
-    setActivityNote('')
+  async function submitActivity() {
+    const note = activityNote.trim()
+    if (!note || activitySaving) return
+    setActivityError(null)
+    setActivitySaving(true)
+    try {
+      // Текст убираем только после ответа сервера: при ошибке расшифровка остаётся в поле.
+      await onLogActivity?.(deal.id, { type: activityType, note })
+      setActivityNote('')
+    } catch (error) {
+      setActivityError(error instanceof Error ? error.message : 'Попробуйте ещё раз.')
+    } finally {
+      setActivitySaving(false)
+    }
   }
 
   return (
@@ -372,20 +384,31 @@ export function DealPanel({
                   )
                 })}
               </div>
-              <div className="mt-2 flex gap-2">
-                <input
-                  value={activityNote}
-                  onChange={(event) => setActivityNote(event.target.value)}
-                  onKeyDown={(event) => event.key === 'Enter' && submitActivity()}
-                  placeholder="Что произошло?"
-                  className={`${fieldClass} flex-1`}
-                />
+              <textarea
+                value={activityNote}
+                onChange={(event) => setActivityNote(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submitActivity()
+                }}
+                rows={3}
+                placeholder="Что произошло?"
+                aria-label="Текст активности"
+                className={`${fieldClass} mt-2 max-h-80 min-h-20 resize-y`}
+              />
+              {activityError && (
+                <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+                  Не удалось записать. {activityError}
+                </p>
+              )}
+              <div className="mt-2 flex items-center justify-end gap-3">
+                <span className="text-xs text-stone-400 dark:text-stone-500">⌘/Ctrl + Enter</span>
                 <button
                   type="button"
                   onClick={submitActivity}
-                  className="shrink-0 rounded-lg border border-stone-200 px-3 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-800"
+                  disabled={activitySaving}
+                  className="shrink-0 rounded-lg border border-stone-200 px-3 py-1.5 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-50 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-800"
                 >
-                  Записать
+                  {activitySaving ? 'Записываем…' : 'Записать'}
                 </button>
               </div>
             </div>
@@ -411,7 +434,7 @@ export function DealPanel({
                         <span className="tabular-nums">{formatDate(activity.date)}</span>
                         {author && <span>{author.name}</span>}
                       </p>
-                      <p className="mt-0.5 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
+                      <p className="mt-0.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-stone-700 dark:text-stone-300">
                         {activity.note}
                       </p>
                     </div>

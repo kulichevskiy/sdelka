@@ -109,8 +109,8 @@ export function DealsPage() {
       onToggleTask={(id, isDone) => updateTask.mutate({ id, patch: { isDone } })}
       onLogActivity={(dealId, draft) => {
         const deal = dealList.find((item) => item.id === dealId)
-        if (!deal) return
-        createActivity.mutate({ companyId: deal.companyId, contactId: deal.contactId, dealId, ...draft })
+        if (!deal) throw new Error('Сделка не найдена. Обновите страницу.')
+        return createActivity.mutateAsync({ companyId: deal.companyId, contactId: deal.contactId, dealId, ...draft })
       }}
       onCreateDeal={openCreateDeal}
       toolbarActions={<ExportDealsButton />}

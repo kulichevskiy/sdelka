@@ -113,7 +113,7 @@ export function ContactsPage() {
         onCreate={(tab) => setCreating(tab)}
         onUpdateContact={(id, patch) => updateContact.mutate({ id, patch })}
         onUpdateCompany={(id, patch) => updateCompany.mutate({ id, patch })}
-        onLogActivity={(companyId, contactId, draft) => createActivity.mutate({ companyId, contactId, ...draft })}
+        onLogActivity={(companyId, contactId, draft) => createActivity.mutateAsync({ companyId, contactId, ...draft })}
         onCreateDeal={(companyId, contactId) => {
           createDeal.mutate(
             { title: 'Новая сделка', companyId, contactId },
