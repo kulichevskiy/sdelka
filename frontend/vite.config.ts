@@ -10,6 +10,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:8000' },
+    // /mcp — тот же бэкенд: адрес из блока «Подключить AI-агента» должен работать и в разработке
+    proxy: { '/api': 'http://localhost:8000', '/mcp': 'http://localhost:8000' },
   },
 })

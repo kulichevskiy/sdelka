@@ -3,6 +3,7 @@ import { Check, Copy, Trash2 } from 'lucide-react'
 import { useApiTokenMutations, useApiTokens } from '@/api/queries'
 import type { ApiTokenCreated } from '@/api/types'
 import { Alert, Button, Field } from '@/components/ui'
+import { McpConnectSection } from './McpConnectSection'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 const formatDate = (iso: string) => dateFormat.format(new Date(iso))
@@ -119,6 +120,8 @@ export function ApiTokensSection() {
       {tokens.data?.length === 0 && (
         <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">Токенов пока нет.</p>
       )}
+
+      <McpConnectSection token={fresh?.token} />
     </section>
   )
 }

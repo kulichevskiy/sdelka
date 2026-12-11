@@ -10,6 +10,12 @@
 		reverse_proxy api:8000
 	}
 
+	# MCP-сервер для AI-агентов живёт в том же процессе api
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy api:8000
+	}
+
 	handle {
 		root * /srv
 		# Хэшированные ассеты Vite можно кэшировать навсегда
