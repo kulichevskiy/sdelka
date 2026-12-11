@@ -204,6 +204,24 @@ async def _sign(request: httpx2.Request) -> None:
     _authorization(request)
 
 
+def internal_client(app: ASGIApp, *, sign: bool) -> httpx2.AsyncClient:
+    """Клиент для запросов к REST внутри процесса. Клиент один на всех вызывающих, поэтому
+    ничего от запроса к запросу не хранит."""
+
+    async def forget_cookies(_response: httpx2.Response) -> None:
+        # Cookie из ответа одному пользователю не должна уйти в запрос другого.
+        client.cookies.clear()
+
+    client = httpx2.AsyncClient(
+        # Необработанное исключение REST — это ответ 500, как для обычного клиента, а не
+        # текст исключения в ответе инструмента.
+        transport=httpx2.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://api.internal",
+        event_hooks={"request": [_sign] if sign else [], "response": [forget_cookies]},
+    )
+    return client
+
+
 def _error_text(response: httpx2.Response) -> str:
     try:
         detail = response.json().get("detail")
@@ -213,11 +231,7 @@ def _error_text(response: httpx2.Response) -> str:
 
 
 def build_mcp(app: FastAPI) -> FastMCP:
-    client = httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app),
-        base_url="http://api.internal",
-        event_hooks={"request": [_sign]},
-    )
+    client = internal_client(app, sign=True)
     # Копия схемы без cookie-параметров: сессия браузера в MCP не участвует, и агенту
     # незачем видеть аргумент session у каждого инструмента.
     spec = copy.deepcopy(app.openapi())
@@ -363,17 +377,11 @@ class RequireApiToken:
 
     def __init__(self, inner: ASGIApp, api: ASGIApp) -> None:
         self.inner = inner
-        self.client = httpx2.AsyncClient(
-            transport=httpx2.ASGITransport(app=api), base_url="http://api.internal"
-        )
+        self.client = internal_client(api, sign=False)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.inner(scope, receive, send)
-            return
-        if scope["path"].rstrip("/") != MCP_PATH:
-            # Всё, что не REST и не MCP, — не найдено; внутрь MCP-приложения не пускаем.
-            await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, send)
             return
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
         token = headers.get("authorization", "")
@@ -383,7 +391,8 @@ class RequireApiToken:
             if check.status_code == 200:
                 await self.inner(scope, receive, send)
                 return
-            detail = check.json().get("detail", detail)
+            if check.status_code == 401:
+                detail = check.json().get("detail", detail)
         response = JSONResponse(
             {"detail": detail}, status_code=401, headers={"WWW-Authenticate": "Bearer"}
         )

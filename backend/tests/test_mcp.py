@@ -80,6 +80,51 @@ async def test_requires_valid_token(client):
 
     # Вне /api и /mcp ничего нет, и токен для этого ответа не нужен.
     assert (await client.get("/nope")).status_code == 404
+    assert (await client.post("/MCP", json={}, headers=HEADERS)).status_code == 404
+    assert (await client.post("/mcp/x", json={}, headers=HEADERS)).status_code == 404
+
+
+async def test_mcp_route_leaves_rest_routing_alone(client):
+    """MCP — один маршрут: чужой метод и лишний слэш в REST отвечают как раньше."""
+    await register(client)
+    assert (await client.put("/api/deals")).status_code == 405
+    assert (await client.post("/api/health")).status_code == 405
+    r = await client.get("/api/deals/")
+    assert r.status_code == 307 and r.headers["location"].endswith("/api/deals")
+
+
+async def test_internal_error_is_not_leaked(client, monkeypatch):
+    """Сбой внутри REST агент видит как 500, без текста исключения."""
+    from app.api.routers import stages
+
+    await register(client)
+    token = await issue_token(client)
+
+    async def boom(*_args, **_kwargs):
+        raise RuntimeError("SECRET postgresql://crm:pw@db/crm")
+
+    monkeypatch.setattr(stages, "_ordered", boom)
+    ok, error = await call(token, "list_stages")
+    assert not ok and "500" in error and "SECRET" not in error
+
+
+async def test_concurrent_callers_keep_their_identity(client):
+    """Токен подставляется из контекста запроса: параллельные вызовы не путают организации."""
+    me = await register(client)
+    stranger = await new_client()
+    other = await register(stranger)
+    tokens = {me["user"]["id"]: await issue_token(client)}
+    tokens[other["user"]["id"]] = await issue_token(stranger)
+    await make_company(client, "ООО Своя")
+
+    async def check(user_id: str, token: str) -> None:
+        ok, who = await call(token, "get_me")
+        assert ok and who["user"]["id"] == user_id
+        ok, found = await call(token, "search_companies")
+        assert ok and found["total"] == (1 if user_id == me["user"]["id"] else 0)
+
+    await asyncio.gather(*(check(uid, tok) for uid, tok in tokens.items() for _ in range(15)))
+    await stranger.aclose()
 
 
 async def test_tool_list(client):

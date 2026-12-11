@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
+from starlette.routing import Route
 
 from app.api.routers import (
     activities,
@@ -64,7 +65,8 @@ def create_app() -> FastAPI:
     # перезапуск api при деплое не рвёт подключения агентов.
     mcp_app = build_mcp(app).http_app(path=MCP_PATH, stateless_http=True, json_response=True)
     app.state.mcp_app = mcp_app
-    app.mount("/", RequireApiToken(mcp_app, api=app))
+    # Один маршрут, а не mount("/"): иначе MCP перехватил бы 405 и редиректы остальных путей.
+    app.router.routes.append(Route(MCP_PATH, endpoint=RequireApiToken(mcp_app, api=app)))
     return app
 
 
